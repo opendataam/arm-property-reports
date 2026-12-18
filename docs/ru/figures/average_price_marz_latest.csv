@@ -1,0 +1,4 @@
+geography_code,geography_ru,first_period,last_period,observed_periods,latest_median_value,unit_code,source_cells,example_page,example_source_url
+ararat,Арарат,2017-01-01,2024-08-01,24,158100.0,unknown_per_sqm,3,42,https://cadastre.gov.am/api/assets/18c1ee97-9766-489c-8351-4975990bae08
+armavir,Армавир,2017-01-01,2024-08-01,24,186300.0,unknown_per_sqm,3,42,https://cadastre.gov.am/api/assets/18c1ee97-9766-489c-8351-4975990bae08
+vayots_dzor,Вайоц Дзор,2024-01-01,2026-02-01,15,173400.0,unknown_per_sqm,1,46,https://cadastre.gov.am/api/assets/a1bc645d-5529-44bf-a6c4-a9ef1aee89e4

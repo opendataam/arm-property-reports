@@ -1,0 +1,12 @@
+property_type_code,name_hy,name_en,name_ru
+real_estate,Անշարժ գույք,Real estate,Недвижимость
+apartment,Բնակարան,Apartment,Квартира
+new_apartment,Նորակառույց բազմաբնակարան շենքի բնակարան,Apartment in a new multi-apartment building,Квартира в новом многоквартирном доме
+individual_house,Անհատական բնակելի տուն,Individual residential house,Индивидуальный жилой дом
+residential_building,Բնակելի շենք,Residential building,Жилое здание
+industrial_building,Արտադրական նշանակության շինություն,Industrial building,Производственное сооружение
+public_building,Հասարակական նշանակության շինություն,Public building,Общественное сооружение
+garage,Ավտոտնակ,Garage,Гараж
+land,Հող,Land,Земля
+commercial,Առևտրական անշարժ գույք,Commercial real estate,Коммерческая недвижимость
+other,Այլ,Other,Другое

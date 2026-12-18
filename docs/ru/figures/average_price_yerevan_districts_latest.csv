@@ -1,0 +1,13 @@
+geography_code,geography_ru,first_period,last_period,observed_periods,latest_median_value,unit_code,source_cells,example_page,example_source_url
+avan,Аван,2017-03-01,2026-10-01,90,533000.0,unknown_per_sqm,1,41,https://cadastre.gov.am/api/assets/44ccee88-5494-4b54-915e-635b884cca53
+ajapnyak,Аджапняк,2017-03-01,2026-10-01,90,549900.0,unknown_per_sqm,1,41,https://cadastre.gov.am/api/assets/44ccee88-5494-4b54-915e-635b884cca53
+arabkir,Арабкир,2017-03-01,2026-10-01,88,750800.0,unknown_per_sqm,1,41,https://cadastre.gov.am/api/assets/44ccee88-5494-4b54-915e-635b884cca53
+davtashen,Давташен,2017-03-01,2026-10-01,90,628700.0,unknown_per_sqm,1,41,https://cadastre.gov.am/api/assets/44ccee88-5494-4b54-915e-635b884cca53
+kanaker_zeitun,Канакер-Зейтун,2017-03-01,2026-10-01,89,585900.0,unknown_per_sqm,3,41,https://cadastre.gov.am/api/assets/44ccee88-5494-4b54-915e-635b884cca53
+kentron,Кентрон,2017-03-01,2026-10-01,90,1000000.0,unknown_per_sqm,1,40,https://cadastre.gov.am/api/assets/44ccee88-5494-4b54-915e-635b884cca53
+malatia_sebastia,Малатия-Себастия,2017-03-01,2026-10-01,90,525300.0,unknown_per_sqm,5,41,https://cadastre.gov.am/api/assets/44ccee88-5494-4b54-915e-635b884cca53
+nor_nork,Нор Норк,2018-05-01,2026-10-01,39,558300.0,unknown_per_sqm,1,41,https://cadastre.gov.am/api/assets/44ccee88-5494-4b54-915e-635b884cca53
+nork_marash,Норк-Мараш,2025-01-01,2026-10-01,21,608000.0,unknown_per_sqm,1,42,https://cadastre.gov.am/api/assets/44ccee88-5494-4b54-915e-635b884cca53
+nubarashen,Нубарашен,2017-03-01,2026-10-01,90,303900.0,unknown_per_sqm,1,42,https://cadastre.gov.am/api/assets/44ccee88-5494-4b54-915e-635b884cca53
+shengavit,Шенгавит,2017-03-01,2026-10-01,85,539200.0,unknown_per_sqm,1,41,https://cadastre.gov.am/api/assets/44ccee88-5494-4b54-915e-635b884cca53
+erebuni,Эребуни,2017-03-01,2026-10-01,88,545500.0,unknown_per_sqm,1,41,https://cadastre.gov.am/api/assets/44ccee88-5494-4b54-915e-635b884cca53

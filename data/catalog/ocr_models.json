@@ -1,0 +1,20 @@
+[
+  {
+    "lang": "hye",
+    "name": "Armenian",
+    "url": "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/87416418657359cb625c412a48b6e1d6d41c29bd/hye.traineddata",
+    "revision": "87416418657359cb625c412a48b6e1d6d41c29bd",
+    "size_bytes": 3463717,
+    "sha256": "b701d0d95799a716143dedb0197504e56f27a1bb133d6607ff5778c6988cb67c",
+    "fetched_at": "2026-12-15T14:04:56.163350+00:00"
+  },
+  {
+    "lang": "eng",
+    "name": "English",
+    "url": "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/87416418657359cb625c412a48b6e1d6d41c29bd/eng.traineddata",
+    "revision": "87416418657359cb625c412a48b6e1d6d41c29bd",
+    "size_bytes": 4113088,
+    "sha256": "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2",
+    "fetched_at": "2026-12-15T14:04:56.177900+00:00"
+  }
+]

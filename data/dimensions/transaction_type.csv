@@ -1,0 +1,13 @@
+transaction_type_code,name_hy,name_en,name_ru
+alienation,Օտարում,Alienation,Отчуждение
+purchase_sale,Առուվաճառք,Purchase and sale,Купля-продажа
+gift,Նվիրատվություն,Gift,Дарение
+exchange,Փոխանակում,Exchange,Мена
+other_alienation,Օտարման այլ տեսակ,Other alienation type,Другой вид отчуждения
+lease,Վարձակալություն,Lease,Аренда
+mortgage,Գրավադրում,Mortgage,Ипотека
+inheritance,Ժառանգություն,Inheritance,Наследование
+legalization,Օրինականացում,Legalization,Легализация
+primary_registration,Առաջնային գրանցում,Primary registration,Первичная регистрация
+state_reregistration,Պետական գրանցում / վերագրանցում,State registration / re-registration,Государственная регистрация / перерегистрация
+acquisition,Գնելու,Acquisition,Приобретение

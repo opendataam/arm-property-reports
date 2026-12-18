@@ -1,0 +1,14 @@
+unit_code,name_hy,name_en,name_ru
+count,Հատ,Count,Штук / единиц
+percent,Տոկոս,Percent,Процент
+times,Անգամ,Times,Раз
+amd,ՀՀ դրամ,Armenian dram,Армянский драм
+thousand_amd,Հազար ՀՀ դրամ,Thousand Armenian drams,Тысяча армянских драм
+million_amd,Միլիոն ՀՀ դրամ,Million Armenian drams,Миллион армянских драм
+amd_per_sqm,ՀՀ դրամ / քմ,AMD per square metre,Армянский драм / кв. м
+thousand_amd_per_sqm,Հազար ՀՀ դրամ / քմ,Thousand AMD per square metre,Тысяча армянских драм / кв. м
+usd,ԱՄՆ դոլար,US dollar,Доллар США
+usd_per_sqm,ԱՄՆ դոլար / քմ,US dollar per square metre,Доллар США / кв. м
+sqm,Քառակուսի մետր,Square metre,Квадратный метр
+unknown_per_sqm,Չճշտված արժույթ / քմ,Unspecified currency per square metre,Неуказанная валюта / кв. м
+unknown,Չճշտված միավոր,Unspecified unit,Неуказанная единица

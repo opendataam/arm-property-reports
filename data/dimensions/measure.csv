@@ -1,0 +1,12 @@
+measure_code,name_hy,name_en,name_ru
+transaction_count,Գործարքների քանակ,Number of transactions,Количество сделок
+total_value,Ընդհանուր արժեք,Total value,Общая стоимость
+average_price,Միջին գին,Average price,Средняя цена
+average_price_sqm,Միջին գին մեկ քառակուսի մետրի համար,Average price per square metre,Средняя цена за квадратный метр
+price_sqm,Գին մեկ քառակուսի մետրի համար,Price per square metre,Цена за квадратный метр
+min_price_sqm,Նվազագույն գին մեկ քառակուսի մետրի համար,Minimum price per square metre,Минимальная цена за квадратный метр
+max_price_sqm,Առավելագույն գին մեկ քառակուսի մետրի համար,Maximum price per square metre,Максимальная цена за квадратный метр
+change_pct,Տոկոսային փոփոխություն,Percentage change,Процентное изменение
+share_pct,Տոկոսային բաշխվածություն,Percentage share,Процентная доля
+area_sqm,Մակերես քառակուսի մետրերով,Area in square metres,Площадь в квадратных метрах
+other,Այլ ցուցանիշ,Other indicator,Другой показатель

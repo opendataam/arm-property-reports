@@ -1,0 +1,32 @@
+[
+  {
+    "lang": "hy",
+    "url": "https://cadastre.gov.am/%D5%B7%D5%B8%D6%82%D5%AF%D5%A1%D5%B5%D5%AB-%D5%BE%D5%A5%D6%80%D5%AC%D5%B8%D6%82%D5%AE%D5%B8%D6%82%D5%A9%D5%B5%D5%B8%D6%82%D5%B6",
+    "title": "Շուկայի վերլուծություն",
+    "translation_status": "original",
+    "asset_count": 467,
+    "fetched_at": "2026-12-07T21:20:05.715285+00:00",
+    "sha256": "f8dce877410413c1ce715bf5c5f8b2e0a43d282647e2f43b17347c6725b008dc",
+    "local_path": "data/raw/pages/hy.html"
+  },
+  {
+    "lang": "en",
+    "url": "https://cadastre.gov.am/en/%D5%B7%D5%B8%D6%82%D5%AF%D5%A1%D5%B5%D5%AB-%D5%BE%D5%A5%D6%80%D5%AC%D5%B8%D6%82%D5%AE%D5%B8%D6%82%D5%A9%D5%B5%D5%B8%D6%82%D5%B6",
+    "title": null,
+    "translation_status": "not_translated",
+    "asset_count": 0,
+    "fetched_at": "2026-12-07T21:20:07.637516+00:00",
+    "sha256": "638f85415662dac14d5a28a5d69d71683b379463bc21db38a8e7a55f584261a0",
+    "local_path": "data/raw/pages/en.html"
+  },
+  {
+    "lang": "ru",
+    "url": "https://cadastre.gov.am/ru/%D5%B7%D5%B8%D6%82%D5%AF%D5%A1%D5%B5%D5%AB-%D5%BE%D5%A5%D6%80%D5%AC%D5%B8%D6%82%D5%AE%D5%B8%D6%82%D5%A9%D5%B5%D5%B8%D6%82%D5%B6",
+    "title": null,
+    "translation_status": "not_translated",
+    "asset_count": 0,
+    "fetched_at": "2026-12-07T21:20:09.053758+00:00",
+    "sha256": "8e41ce58dbf98c53b1d11f675febc25ba0eaab4b253bb0b29452e377fd7a81cc",
+    "local_path": "data/raw/pages/ru.html"
+  }
+]

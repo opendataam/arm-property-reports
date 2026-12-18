@@ -1,0 +1,36 @@
+[project]
+name = "arm-property-reports"
+version = "0.1.0"
+description = "Collector and trilingual DuckDB database of Armenian real-estate market analysis reports"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "duckdb>=1.2,<2",
+    "pymupdf>=1.24,<2",
+    "requests>=2.31,<3",
+]
+
+[project.optional-dependencies]
+dev = ["ruff>=0.5"]
+notebook = [
+    "ipykernel>=6",
+    "jupyterlab>=4",
+    "matplotlib>=3.8",
+    "nbclient>=0.10",
+    "nbformat>=5.9",
+    "pandas>=2.0",
+]
+
+[project.scripts]
+arm-property-reports = "arm_property_reports.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
