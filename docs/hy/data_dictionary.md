@@ -96,7 +96,7 @@ Long-format numeric table facts with row/column context and conservative semanti
 | `measure_code` | `VARCHAR` |  |
 | `unit_code` | `VARCHAR` |  |
 | `value` | `DOUBLE` |  |
-| `classification_method` | `VARCHAR` | source_context for explicit period labels; source_period+inferred_year when the label names a month, quarter or half-year without a year (a period after the report period is assigned to the previous year); report_period for inherited periods; tags use curated_regex; percent_sign_ocr_repair when a percentage read as 16.976 was restored to 16.9. |
+| `classification_method` | `VARCHAR` | source_context for explicit period labels; source_period+inferred_year when the label names a single month, quarter or half-year without a valid year (a period after the report period is assigned to the previous year; +invalid_source_year marks an impossible number read as a year); report_period for inherited periods; tags use curated_regex; percent_sign_ocr_repair when a percentage read as 16.976 was restored to 16.9. |
 | `ocr_confidence` | `DOUBLE` |  |
 
 ## `meta_document`

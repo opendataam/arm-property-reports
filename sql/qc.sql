@@ -96,8 +96,12 @@ INSERT INTO qc_summary
 SELECT 'translation_memory', 'PASS', count(*)::VARCHAR || ' persistent records' FROM translation;
 
 INSERT INTO qc_summary
-SELECT 'invalid_ocr_year_fallbacks', CASE WHEN count(*) = 0 THEN 'PASS' ELSE 'WARN' END,
-       count(*)::VARCHAR || ' observations inherited the report period after rejecting an impossible OCR year'
+SELECT 'invalid_ocr_year_fallbacks',
+       CASE WHEN count(*) FILTER (WHERE classification_method LIKE 'report_period+%') = 0 THEN 'PASS' ELSE 'WARN' END,
+       count(*) FILTER (WHERE classification_method LIKE 'report_period+%')::VARCHAR
+           || ' observations inherited the report period after rejecting an impossible OCR year, '
+           || count(*) FILTER (WHERE classification_method LIKE 'source_period+%')::VARCHAR
+           || ' kept the single period named in their header'
 FROM market_observation WHERE classification_method LIKE '%invalid_source_year%';
 
 INSERT INTO qc_summary
@@ -165,7 +169,7 @@ SELECT 'implausible_values',
 FROM market_observation
 WHERE (measure_code = 'change_pct' AND abs(value) > 1000)
    OR (measure_code = 'share_pct' AND (value < 0 OR value > 100.5))
-   OR (measure_code IN ('transaction_count', 'area_sqm', 'total_value', 'average_price',
+   OR (measure_code IN ('transaction_count', 'area_sqm', 'area_ha', 'area', 'total_value', 'average_price',
                         'average_price_sqm', 'price_sqm', 'min_price_sqm', 'max_price_sqm') AND value < 0)
    OR (measure_code LIKE '%price_sqm' AND (
           (unit_code = 'amd_per_sqm' AND value > 10000000)

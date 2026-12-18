@@ -22,7 +22,7 @@ Rows containing `Գոտի`/`գոտի` in any case (valuation/price zones such as
 |---|---:|---:|---|---|
 | Marzes | 3 | 73 | January 2017 | February 2026 |
 | Yerevan districts | 12 | 987 | March 2017 | October 2026 |
-| Communities/cities | 45 | 4,119 | May 2006 | October 2026 |
+| Communities/cities | 45 | 4,127 | May 2006 | October 2026 |
 
 All 12 districts and all 45 plotted communities have a latest observation in October 2026. Among marzes, Ararat and Armavir end in August 2024, while Vayots Dzor ends in February 2026. Only explicit main marz rows are shown; city values are not promoted to marz-level facts.
 

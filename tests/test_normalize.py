@@ -5,9 +5,11 @@ from arm_property_reports.normalize import (
     canonical_geography_label,
     geography,
     inherit_table_context,
+    measure_and_unit,
     normalize_table,
     observation_period,
     parse_number,
+    parse_relative_change,
     repair_percent_sign,
     select_cell,
     supplement_table_ocr,
@@ -48,6 +50,29 @@ class NormalizeTests(unittest.TestCase):
         self.assertIsNone(parse_number("2 2 5"))
         self.assertIsNone(parse_number("9 0.0%"))
         self.assertIsNone(parse_number("0. 0 0"))
+
+    def test_parse_number_rejects_two_grouped_numbers(self):
+        self.assertIsNone(parse_number("349,200 758,850"))
+        self.assertIsNone(parse_number("560,000 624,994"))
+
+    def test_relative_change_words_carry_the_sign(self):
+        self.assertEqual(parse_relative_change("12-ով պակաս"), -12)
+        self.assertEqual(parse_relative_change("2-ով ավել"), 2)
+        self.assertEqual(parse_relative_change("1-պակաս"), -1)
+        self.assertIsNone(parse_relative_change("100 քմ-ից ավելի"))
+        result = select_cell("2-", "2-ով ավել")
+        self.assertEqual((result["value_number"], result["raw_text"]), (2, "2-ով ավել"))
+        self.assertEqual(select_cell("ով պակաս -", "13-ով պակաս")["value_number"], -13)
+
+    def test_number_range_is_not_a_value(self):
+        for native, ocr in (("300,000 -", "150,000-300,000"), ("75-100 քմ", ""), ("", "5 - 7")):
+            self.assertIsNone(select_cell(native, ocr)["value_number"], (native, ocr))
+        self.assertEqual(select_cell("300,000 -", "150,000-300,000")["raw_text"], "150,000-300,000")
+
+    def test_trailing_minus_without_other_meaning_stays_negative(self):
+        self.assertEqual(select_cell("21.3% -", "794 -21.3% 1,009")["value_number"], -21.3)
+        self.assertEqual(select_cell("60.6 -", "-60.6%")["value_number"], -60.6)
+        self.assertEqual(select_cell("12", "1-2")["value_number"], 12)
 
     def test_ocr_number_does_not_replace_embedded_word_label(self):
         for native, ocr in (("մակերես", "5"), ("Միջին", "2 5"), ("հա", "8"), ("(հ) մակերես", "3")):
@@ -140,6 +165,16 @@ class NormalizeTests(unittest.TestCase):
             (2019, "half_year", 7, 12, method),
         )
 
+    def test_observation_period_ignores_stray_number_read_as_year(self):
+        self.assertEqual(
+            observation_period("2087 | թվականի մայիս", report(2023, "month", 6, 6)),
+            (2023, "month", 5, 5, "source_period+inferred_year+invalid_source_year"),
+        )
+        chart_residue = "2000 1500 2019թ.չորրորդ եռամսյակ 1037 2020թ.երրորդ եռամսյակ 791"
+        self.assertEqual(
+            observation_period(chart_residue, report(2020, "quarter", 10, 12))[4], "report_period+invalid_source_year",
+        )
+
     def test_observation_period_without_period_words_uses_report_period(self):
         self.assertEqual(observation_period("Քանակ", report(2024, "month", 3, 3)), (2024, "month", 3, 3, "report_period"))
         self.assertEqual(observation_period("կիսամյակ", report(2024, "quarter", 4, 6)), (2024, "quarter", 4, 6, "report_period"))
@@ -165,8 +200,12 @@ class NormalizeTests(unittest.TestCase):
         self.assertEqual(geography(label, "", {"report_family": "market"}, records), "yeghegnadzor")
 
     def test_geography_canonicalization_leaves_months_and_fragments(self):
-        for label in ("մայիս", "նոյեմբեր", "նոյեմբե", "եմբեր", "բեր", "կական", "Ընդամենը"):
+        for label in ("մայիս", "նոյեմբեր", "նոյեմբե", "եմբեր", "բեր", "կական", "Ընդամենը", "մայիսին", "նոյեմբերի"):
             self.assertEqual(canonical_geography_label(label, GEOGRAPHY), label)
+
+    def test_misread_place_name_resembling_a_month_is_still_matched(self):
+        self.assertEqual(canonical_geography_label("Նոյեմբերան", GEOGRAPHY), "Նոյեմբերյան")
+
 
     def test_city_wins_over_parent_marz(self):
         records = [
@@ -240,6 +279,32 @@ class NormalizeTests(unittest.TestCase):
         words = [{"text": "533,000", "bbox": [120, 10, 180, 20], "confidence": 95, "line": [1, 1, 1]}]
         self.assertEqual(supplement_table_ocr(table, words), 1)
         self.assertEqual(table["ocr"][0][1], "533,000")
+
+
+class MeasureTests(unittest.TestCase):
+    def test_percentage_is_never_a_count_price_or_area(self):
+        context = "Գործարքների քանակ | 1 քմ միջին գին դրամ"
+        self.assertEqual(measure_and_unit("12.5%", context, "2020"), ("share_pct", "percent"))
+        self.assertEqual(measure_and_unit("12.5%", context, "2020", negative_percent_column=True), ("change_pct", "percent"))
+
+    def test_column_label_decides_area_unit_and_counts(self):
+        context = "Հողերի վաճառք | մակերես | 1 քմ միջին գին դրամ"
+        self.assertEqual(measure_and_unit("0.75", context, "Վաճառք | Մակերեսը /հա/"), ("area_ha", "hectare"))
+        self.assertEqual(measure_and_unit("0.75", context, "Վաճառք | (հ) մակերես"), ("area_ha", "hectare"))
+        self.assertEqual(measure_and_unit("120", context, "Վաճառք | Մակերես (քմ)"), ("area_sqm", "sqm"))
+        self.assertEqual(measure_and_unit("12", context, "Վաճառք | Մակերես"), ("area", "unknown"))
+        self.assertEqual(measure_and_unit("7", context, "Ուղղակի վաճառք | Միավոր"), ("transaction_count", "count"))
+
+    def test_column_currency_wins_over_table_context(self):
+        context = "միջին գինը 1 քմ ԱՄՆ դոլար"
+        self.assertEqual(measure_and_unit("61800", context, "Միջին գները /դրամ/"), ("average_price_sqm", "amd_per_sqm"))
+        self.assertEqual(measure_and_unit("650", context, "Միջին գին"), ("average_price_sqm", "usd_per_sqm"))
+
+    def test_count_is_never_given_a_currency(self):
+        self.assertEqual(measure_and_unit("15", "Գործարքների քանակ | արժեքը դրամ", "Քանակ"), ("transaction_count", "count"))
+
+    def test_relative_change_is_an_absolute_change(self):
+        self.assertEqual(measure_and_unit("2-ով ավել", "գործարքների քանակ", "փոփոխումը"), ("change_abs", "count"))
 
 
 if __name__ == "__main__":

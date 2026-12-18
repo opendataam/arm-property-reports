@@ -10,3 +10,6 @@ change_pct,Տոկոսային փոփոխություն,Percentage change,Про�
 share_pct,Տոկոսային բաշխվածություն,Percentage share,Процентная доля
 area_sqm,Մակերես քառակուսի մետրերով,Area in square metres,Площадь в квадратных метрах
 other,Այլ ցուցանիշ,Other indicator,Другой показатель
+area_ha,Մակերես հեկտարներով,Area in hectares,Площадь в гектарах
+area,Մակերես (միավորը նշված չէ),Area (unit not stated),Площадь (единица не указана)
+change_abs,Բացարձակ փոփոխություն,Absolute change,Абсолютное изменение

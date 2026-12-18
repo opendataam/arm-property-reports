@@ -24,9 +24,12 @@ FROM source_table;
 - удалены 3 055 ложных наблюдений: отдельные OCR-фрагменты, склеенные в одно число (`5 5` → 55), и текстовые подписи вроде `մակերես`, заменённые ошибочно прочитанными цифрами; исправлены 363 значения, собранные из склеенных фрагментов;
 - заголовок, называющий месяц, квартал или полугодие без года, теперь сохраняет этот период (`source_period+inferred_year`); 3 373 колонки предыдущих периодов прежде получали период доклада, например декабрь в январском докладе;
 - подписи строк сохраняют ценовые зоны (`Գոտի`), средние (`միջին`) и номера сносок, а названия месяцев больше не превращаются в населённые пункты (`մայիս` → Մասիս);
-- страница источника отдаёт PDF за I квартал 2026 года и под названием доклада за I полугодие 2026 года; эта запись внесена в `data/catalog/document_issues.csv` и исключена из представлений последних редакций.
+- страница источника отдаёт PDF за I квартал 2026 года и под названием доклада за I полугодие 2026 года; эта запись внесена в `data/catalog/document_issues.csv` и исключена из представлений последних редакций;
+- показатель и единица определяются прежде всего по заголовку колонки: процент никогда не бывает количеством или ценой, колонки `Միավոր`/`Քանակ` содержат количества, площади с пометкой `(հա)` — гектары (`area_ha`, 72 346 значений, прежде записанных как квадратные метры), площади без указанной единицы — `area` с единицей `unknown`, а валюта из заголовка имеет приоритет над текстом вокруг таблицы;
+- `N-ով ավել` и `N-ով պակաս` (на N больше, на N меньше) сохраняются как `change_abs` +N и −N (1 105 значений; уже имевшиеся читались как отрицательные), а диапазоны вроде `150,000-300,000` и два числа в одной ячейке больше не считаются значениями (удалено 103);
+- заголовок с единственным периодом рядом со случайным числом, принятым за невозможный год, сохраняет этот период (347 значений).
 
-Снимок содержит 1 290 494 наблюдения, переводы 52 618/52 618, 23 Parquet-объекта и не имеет QC ERROR. Все 44 regression-теста проходят. `implausible_values` считает оставшиеся значения вне правдоподобных диапазонов, которые в основном возникают из-за эвристической классификации показателя и единицы. Около 200 наблюдений по-прежнему наследуют период доклада, потому что случайное число в заголовке было принято за невозможный год (`invalid_ocr_year_fallbacks`). Нижеследующие WARN остаются индикаторами проверки источника/OCR, а не сбоями сборки.
+Значений вне правдоподобных диапазонов (`implausible_values`) стало 3 207 вместо 12 522; большинство оставшихся — ошибки OCR вроде потерянной десятичной точки (`671%`) или цены земли без указанной основы площади. Снимок содержит 1 291 496 наблюдений, переводы 52 974/52 974, 23 Parquet-объекта и не имеет QC ERROR. Все 55 regression-тестов проходят. `invalid_ocr_year_fallbacks` показывает 12 215 наблюдений, которые по-прежнему наследуют период доклада, потому что в заголовке нет пригодного периода. Нижеследующие WARN остаются индикаторами проверки источника/OCR, а не сбоями сборки.
 
 <!-- GENERATED_QC -->
 
@@ -42,12 +45,12 @@ FROM source_table;
 | `extracted_pdf_files` | **PASS** | 467/467 |
 | `files_without_detected_tables` | **PASS** | 0 PDF files without ruled tables; OCR text and words remain available |
 | `geography_hierarchy_conflicts` | **PASS** | 0 observations assigned to a parent despite a specific geography in the row label |
-| `geography_tag_coverage` | **PASS** | 81.08% tagged |
-| `implausible_values` | **WARN** | 12522 observations outside plausible ranges: 333 change_pct above 1000% in absolute value, 4818 share_pct outside 0-100%, 4945 negative counts, areas, values or prices, 2426 prices per m2 above 10M AMD, 10,000 thousand AMD or 25,000 USD |
-| `invalid_ocr_year_fallbacks` | **WARN** | 12554 observations inherited the report period after rejecting an impossible OCR year |
-| `low_confidence_observations` | **WARN** | 6109 observations with mean OCR confidence below 50 |
-| `market_observations` | **PASS** | 1290494 |
-| `measure_tag_coverage` | **PASS** | 69.49% classified above other |
+| `geography_tag_coverage` | **PASS** | 81.07% tagged |
+| `implausible_values` | **WARN** | 3207 observations outside plausible ranges: 335 change_pct above 1000% in absolute value, 718 share_pct outside 0-100%, 76 negative counts, areas, values or prices, 2078 prices per m2 above 10M AMD, 10,000 thousand AMD or 25,000 USD |
+| `invalid_ocr_year_fallbacks` | **WARN** | 12215 observations inherited the report period after rejecting an impossible OCR year, 347 kept the single period named in their header |
+| `low_confidence_observations` | **WARN** | 6119 observations with mean OCR confidence below 50 |
+| `market_observations` | **PASS** | 1291496 |
+| `measure_tag_coverage` | **PASS** | 70.45% classified above other |
 | `numeric_layer_conflicts` | **WARN** | 26457 cells with different embedded/OCR numbers; both values retained |
 | `observation_integrity` | **PASS** | 0 orphan/invalid observations |
 | `observation_period_range` | **PASS** | 0 observations outside 2002 through their report year |
@@ -58,5 +61,5 @@ FROM source_table;
 | `source_cells` | **PASS** | 5415901 |
 | `source_tables` | **PASS** | 15940 |
 | `table_extraction_errors` | **PASS** | 0 table detection/extraction errors in 0 files |
-| `translation_memory` | **PASS** | 56418 persistent records |
-| `trilingual_coverage` | **PASS** | 52618/52618 texts complete; 0 missing English or Russian |
+| `translation_memory` | **PASS** | 56899 persistent records |
+| `trilingual_coverage` | **PASS** | 52974/52974 texts complete; 0 missing English or Russian |

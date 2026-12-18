@@ -3,13 +3,19 @@ import re
 from difflib import SequenceMatcher
 from functools import lru_cache
 
-from .catalog import MONTHS, parse_period, period_words
+from .catalog import MONTHS, QUARTERS, parse_period, period_words
 from .utils import clean_text, stable_id
 
 ARMENIAN_RE = re.compile(r"[Ա-Ֆա-ֆև]")
 NUMBER_RE = re.compile(r"^[+-]?(?:\d+(?:[.,]\d+)?|[.,]\d+)(?:\s*%|(?:\s*անգամ))?$")
 # Tesseract often reads a trailing "%" as 76, 74, 96 or 94: "16.9%" becomes "16.976".
 PERCENT_SIGN_OCR_RE = re.compile(r"^([+-]?\d{1,3}[.,]\d)(?:76|74|96|94)$")
+# "12-ով պակաս" (12 fewer) and "2-ով ավել" (2 more): the word, not the hyphen, carries the sign.
+RELATIVE_CHANGE_RE = re.compile(r"(?:^|[\d\s-])(?:ով\s*)?(?:ավել|պակաս)")
+RELATIVE_CHANGE_NUMBER_RE = re.compile(r"^([+-]?\d[\d\s.,]*?)\s*[-–]?\s*(?:ով\s*)?(ավել|պակաս)")
+# "150,000-300,000", "75-100 քմ" or "5 - 7": a range of two numbers is not one value. A dash spaced on one
+# side only ("794 -21.3%") starts a negative number in OCR text that spans neighbouring cells.
+NUMBER_RANGE_RE = re.compile(r"\d[-–—]\d|\d\s+[-–—]\s+\d")
 
 
 def armenian_length(value: str) -> int:
@@ -22,6 +28,9 @@ def parse_number(value) -> float | None:
         return None
     text = text.replace("|", " ").replace("−", "-").replace("–", "-").replace("—", "-")
     text = re.sub(r"\s*([.,])\s*", r"\1", text)
+    if re.search(r"\d[.,]\d{3}\s+\d", text):
+        # "349,200 758,850": a separator-grouped number followed by more digits is two numbers in one cell.
+        return None
     text = re.sub(r"(?<=\d)\s+(?=\d{3}(?:\D|$))", "", text)
     text = text.replace("\u00a0", " ").strip()
     trailing_negative = bool(re.search(r"-\s*$", text))
@@ -55,6 +64,17 @@ def parse_number(value) -> float | None:
     except ValueError:
         return None
     return -result if sign == "-" or trailing_negative else result
+
+
+def parse_relative_change(value) -> float | None:
+    """Parse "12-ով պակաս" as -12 and "2-ով ավել" as +2."""
+    match = RELATIVE_CHANGE_NUMBER_RE.search(clean_text(value))
+    if not match:
+        return None
+    number = parse_number(match.group(1).rstrip("-– "))
+    if number is None:
+        return None
+    return -abs(number) if match.group(2) == "պակաս" else abs(number)
 
 
 def is_year(value: str) -> bool:
@@ -102,6 +122,18 @@ def select_cell(native: str, ocr: str) -> dict:
         )
     ):
         raw, source = ocr, "ocr"
+    # A hyphen after a number is a sign only when nothing else explains it: "2-" truncated from
+    # "2-ով ավել" is +2, and "300,000 -" cut from "150,000-300,000" is the end of a range.
+    relative = [(text, parse_relative_change(text)) for text in (native, ocr)]
+    relative = [(text, number) for text, number in relative if number is not None]
+    if relative:
+        raw, value = relative[0]
+        source = "native" if raw == native else "ocr"
+    elif NUMBER_RANGE_RE.search(native):
+        raw, value, source = native, None, "native"
+    elif NUMBER_RANGE_RE.search(ocr) and (native_number is None or native.endswith("-")):
+        # OCR noise must not erase a clean embedded number; a truncated "300,000 -" defers to the OCR range.
+        raw, value, source = ocr, None, "ocr"
     conflict = (
         native_number is not None
         and ocr_number is not None
@@ -224,6 +256,13 @@ def row_labels(matrix: list[list[str]], values: list[list[float | None]], data_s
     return result
 
 
+def single_period_expression(label: str) -> bool:
+    months = {month for month in MONTHS if month in label}
+    ordinals = {word for word in QUARTERS if word in label}
+    spans = len(re.findall(r"եռամսյակ|կիսամյակ|կիսմյակ", label))
+    return len(months) <= 1 and len(ordinals) <= 1 and spans <= 1
+
+
 def observation_period(column_label: str, document: dict) -> tuple[int, str, int | None, int | None, str]:
     parsed = parse_period(column_label)
     if parsed["reference_year"] is not None and 2002 <= parsed["reference_year"] <= document["reference_year"]:
@@ -234,15 +273,17 @@ def observation_period(column_label: str, document: dict) -> tuple[int, str, int
         if month:
             return year, "month", month, month, "source_context"
         return year, document["period_type"], document["period_start_month"], document["period_end_month"], "source_context+report_granularity"
-    words = period_words(column_label, require_ordinal=True) if parsed["reference_year"] is None else None
-    if words:
-        # The label names its own period but the year was lost in OCR or a merged header. A period ending
-        # after the report period (December in a January report, Q4 in a Q1 report) belongs to the previous year.
+    words = period_words(column_label, require_ordinal=True)
+    invalid_year = parsed["reference_year"] is not None
+    if words and (not invalid_year or words["period_type"] == "ytd" or single_period_expression(column_label)):
+        # The label names its own period but the year was lost (OCR, merged header) or is impossible, such as
+        # a stray count "2087" read as a year. A period ending after the report period (December in a January
+        # report, Q4 in a Q1 report) belongs to the previous year. Chart residue naming several periods is skipped.
         report_end_month = document["period_end_month"] or 12
         year = document["reference_year"] - (1 if words["period_end_month"] > report_end_month else 0)
         return (
             year, words["period_type"], words["period_start_month"], words["period_end_month"],
-            "source_period+inferred_year",
+            "source_period+inferred_year" + ("+invalid_source_year" if invalid_year else ""),
         )
     return (
         document["reference_year"], document["period_type"], document["period_start_month"], document["period_end_month"],
@@ -257,6 +298,8 @@ GEOGRAPHY_OCR_ALIASES = {
     "արառատ": "Արարատ",
     "երնան": "Երևան",
     "երեան": "Երևան",
+    "իջեան": "Իջևան",
+    "մեղըի": "Մեղրի",
 }
 GEOGRAPHY_LEVEL_RANK = {
     "country": 0,
@@ -282,12 +325,16 @@ def split_geography_qualifier(label: str) -> tuple[str, str]:
     return (match.group("head"), match.group("tail")) if match else (label, "")
 
 
+MONTH_SUFFIXES = ("", "ի", "ին", "ից", "ում", "ով", "ը", "ն", "ամսին", "ամսի", "ամսվա")
+
+
 def is_month_like(key: str) -> bool:
-    """Month names, their inflections and OCR fragments (նոյեմբե, եմբեր) are never place names."""
+    """Month names, their inflections and OCR fragments (նոյեմբե, եմբեր) are never place names.
+
+    Only real inflections count, so a misread place name such as Նոյեմբերան (Նոյեմբերյան) is still matched.
+    """
     return any(
-        key == month
-        or (len(key) >= 3 and key in month)
-        or (key.startswith(month) and len(key) - len(month) <= 3)
+        (len(key) >= 3 and key in month) or any(key == month + suffix for suffix in MONTH_SUFFIXES)
         for month in MONTHS
     )
 
@@ -455,15 +502,71 @@ def transaction_type(row_label: str, context: str, document: dict) -> str | None
     return None
 
 
-def measure_and_unit(raw: str, context: str, column_label: str) -> tuple[str, str]:
+PRICE_SQM_MEASURES = ("average_price_sqm", "price_sqm", "min_price_sqm", "max_price_sqm")
+PRICE_WORDS_RE = re.compile(r"գին|գներ|արժեք|դրամ|դոլար")
+CHANGE_WORDS_RE = re.compile(r"(?:^|\s)(?:աճ|նվազ)[^\s,;]*")
+SQM_RE = re.compile(r"1\s*քմ|քմ|ք\.\s*մ|մ²|մ2|1\s*մշ|քառակուսի")
+# "(հա)", "/հա/", "(հ)" (OCR drops the ա), a standalone "հա" with Armenian or Latin h, or "հեկտար".
+HECTARE_RE = re.compile(r"[(/]\s*[hհ]ա?\s*[)/]|(?:^|[\s|])[hհ]ա(?=[\s.,|)]|$)|հեկտար")
+
+
+def area_unit(labels: str) -> tuple[str, str]:
+    """An area takes its unit from its own row/column labels; no unit is assumed when none is printed there.
+
+    The wider table context is not used: it mixes the units of neighbouring columns, such as prices per m².
+    """
+    if HECTARE_RE.search(labels):
+        return "area_ha", "hectare"
+    if SQM_RE.search(labels):
+        return "area_sqm", "sqm"
+    return "area", "unknown"
+
+
+def currency_unit(column: str, context: str, per_sqm: bool) -> str:
+    """The column header names its own currency and scale; the wider table context is only a fallback."""
+    for text in (column, context):
+        if re.search(r"միլիոն|մլն", text):
+            return "million_amd"
+        if "դոլար" in text:
+            return "usd_per_sqm" if per_sqm else "usd"
+        if "դրամ" in text:
+            thousand = re.search(r"հազ(?:ար|\.)", text)
+            if per_sqm:
+                return "thousand_amd_per_sqm" if thousand else "amd_per_sqm"
+            return "thousand_amd" if thousand else "amd"
+    return "unknown_per_sqm" if per_sqm else "unknown"
+
+
+def measure_and_unit(
+    raw: str, context: str, column_label: str, row_label: str = "", negative_percent_column: bool = False,
+) -> tuple[str, str]:
     lowered = context.casefold()
     column_lowered = column_label.casefold()
-    has_area = bool(re.search(r"(?:1\s*քմ|քմ|մ²|մ2|1\s*մշ|մակերեսի հաշվարկով|քառակուսի)", lowered))
-    has_price = bool(re.search(r"գին|գներ|արժեք|դրամ|դոլար", lowered))
-    if "փոփոխ" in column_lowered or ("%" in raw and re.search(r"(?:^|\s)(?:աճ|նվազ)[^\s,;]*", lowered)):
+    labels = f"{column_label} | {row_label}".casefold()
+    has_area = bool(SQM_RE.search(lowered) or "մակերեսի հաշվարկով" in lowered)
+    has_price = bool(PRICE_WORDS_RE.search(lowered))
+    column_price = bool(PRICE_WORDS_RE.search(column_lowered))
+    column_area = bool("մակերես" in column_lowered or HECTARE_RE.search(column_lowered)) and not column_price
+    column_count = bool(re.search(r"միավոր|քանակ", column_lowered)) and not column_area and not column_price
+    if RELATIVE_CHANGE_RE.search(raw):
+        measure = "change_abs"
+    elif "%" in raw:
+        # A percentage is never a count, price or area. A column with negative percentages holds changes.
+        if (
+            "փոփոխ" in column_lowered
+            or CHANGE_WORDS_RE.search(column_lowered)
+            or negative_percent_column
+            or CHANGE_WORDS_RE.search(lowered)
+        ):
+            measure = "change_pct"
+        else:
+            measure = "share_pct"
+    elif "փոփոխ" in column_lowered:
         measure = "change_pct"
-    elif "%" in raw and re.search(r"բաշխ|տեսակարար|կշիռ", lowered):
-        measure = "share_pct"
+    elif column_count:
+        measure = "transaction_count"
+    elif column_area:
+        measure = "area"
     elif has_area and has_price:
         if "նվազագույն" in column_lowered:
             measure = "min_price_sqm"
@@ -476,42 +579,24 @@ def measure_and_unit(raw: str, context: str, column_label: str) -> tuple[str, st
     elif "միջին գին" in lowered or ("գին" in lowered and "փոփոխ" not in lowered):
         measure = "average_price"
     elif "մակերես" in lowered and not has_price:
-        measure = "area_sqm"
+        measure = "area"
     elif "արժեք" in lowered or "ծավալ" in lowered:
         measure = "total_value"
     elif "քանակ" in lowered or "գործարք" in lowered:
         measure = "transaction_count"
-    elif "%" in raw:
-        measure = "share_pct"
     else:
         measure = "other"
-    if "%" in raw or measure in ("change_pct", "share_pct"):
-        unit = "percent"
-    elif "անգամ" in raw:
-        unit = "times"
-    elif "դոլար" in lowered and has_area:
-        unit = "usd_per_sqm"
-    elif "դոլար" in lowered:
-        unit = "usd"
-    elif "հազար" in lowered and "դրամ" in lowered and has_area:
-        unit = "thousand_amd_per_sqm"
-    elif "միլիոն" in lowered or "մլն" in lowered:
-        unit = "million_amd"
-    elif "հազար" in lowered and "դրամ" in lowered:
-        unit = "thousand_amd"
-    elif "դրամ" in lowered and has_area:
-        unit = "amd_per_sqm"
-    elif "դրամ" in lowered:
-        unit = "amd"
-    elif measure == "area_sqm":
-        unit = "sqm"
-    elif measure in ("average_price_sqm", "price_sqm", "min_price_sqm", "max_price_sqm"):
-        unit = "unknown_per_sqm"
-    elif measure == "transaction_count":
-        unit = "count"
-    else:
-        unit = "unknown"
-    return measure, unit
+    if measure in ("change_pct", "share_pct") or "%" in raw:
+        return measure, "percent"
+    if "անգամ" in raw:
+        return measure, "times"
+    if measure == "change_abs":
+        return measure, "count" if re.search(r"քանակ|գործարք|միավոր", lowered) else "unknown"
+    if measure == "transaction_count":
+        return measure, "count"
+    if measure == "area":
+        return area_unit(labels)
+    return measure, currency_unit(column_lowered, lowered, measure in PRICE_SQM_MEASURES)
 
 
 def repair_percent_sign(raw: str, measure: str) -> float | None:
@@ -630,6 +715,12 @@ def normalize_table(table: dict, document: dict, dimensions: dict[str, list[dict
         headers = [header or inherited_headers[index] for index, header in enumerate(headers)]
     table["_normalized_headers"] = headers
     labels = row_labels(compact_matrix, compact_values, data_start)
+    negative_percent_columns = {
+        column
+        for row in range(data_start, len(compact_matrix))
+        for column, value in enumerate(compact_values[row])
+        if value is not None and value < 0 and "%" in compact_matrix[row][column]
+    }
     observations = []
     for compact_row in range(data_start, len(compact_matrix)):
         original_row = original_rows[compact_row]
@@ -648,7 +739,9 @@ def normalize_table(table: dict, document: dict, dimensions: dict[str, list[dict
             context = clean_text(" | ".join((title, table.get("context_hy") or "", row_label, column_label, document["title_hy"])))
             geography_context = clean_text(f"{title} | {table.get('context_hy') or ''}")
             year, period_type, start_month, end_month, period_method = observation_period(column_label, document)
-            measure, unit = measure_and_unit(raw, context, column_label)
+            measure, unit = measure_and_unit(
+                raw, context, column_label, row_label, compact_column in negative_percent_columns,
+            )
             repair = ""
             repaired = repair_percent_sign(raw, measure)
             if repaired is not None:

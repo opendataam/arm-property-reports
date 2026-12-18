@@ -231,7 +231,7 @@ CREATE TABLE market_observation (
 );
 COMMENT ON TABLE market_observation IS 'Long-format numeric table facts with row/column context and conservative semantic tags. Chart numbers remain in raw_word.';
 COMMENT ON COLUMN market_observation.observation_year IS 'Year explicitly present in the column context; otherwise derived from the report year and marked by classification_method.';
-COMMENT ON COLUMN market_observation.classification_method IS 'source_context for explicit period labels; source_period+inferred_year when the label names a month, quarter or half-year without a year (a period after the report period is assigned to the previous year); report_period for inherited periods; tags use curated_regex; percent_sign_ocr_repair when a percentage read as 16.976 was restored to 16.9.';
+COMMENT ON COLUMN market_observation.classification_method IS 'source_context for explicit period labels; source_period+inferred_year when the label names a single month, quarter or half-year without a valid year (a period after the report period is assigned to the previous year; +invalid_source_year marks an impossible number read as a year); report_period for inherited periods; tags use curated_regex; percent_sign_ocr_repair when a percentage read as 16.976 was restored to 16.9.';
 
 CREATE TABLE qc_summary (
     check_name VARCHAR PRIMARY KEY,

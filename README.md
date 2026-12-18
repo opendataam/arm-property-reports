@@ -6,7 +6,7 @@ A reproducible collector, OCR/table extraction pipeline and trilingual [DuckDB](
 
 The snapshot contains **467 PDF publications (2003–October 2026), 16,036 pages and 2.39 GB of original files**: 461 general market reports, four new-apartment studies and two individual-house studies. Monthly, quarterly, half-year, year-to-date and annual publications are included. The English/Russian catalogue endpoints have no translated report list; source PDFs are Armenian.
 
-The built database contains **1,290,494 numeric observations, 5,415,901 table cells and 3,977,558 positioned OCR words**. All **52,618 required Armenian strings** have English and Russian translations.
+The built database contains **1,291,496 numeric observations, 5,415,901 table cells and 3,977,558 positioned OCR words**. All **52,974 required Armenian strings** have English and Russian translations.
 
 ## Deliverables
 
