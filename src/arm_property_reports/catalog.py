@@ -59,6 +59,34 @@ def page_url(lang: str) -> str:
     return urljoin(config.SOURCE_URL.rstrip("/") + "/", f"../{lang}/շուկայի-վերլուծություն")
 
 
+def period_words(text: str, require_ordinal: bool = False) -> dict | None:
+    """Return the month, quarter, half-year or January-to-month span named in text, without needing a year.
+
+    Report titles name the half-year ordinal only for the second half, so a bare "կիսամյակ" means the first.
+    Column labels are less regular: require_ordinal rejects a quarter or half-year without its ordinal.
+    """
+    text = clean_text(text)
+    ytd = re.search(r"հունվար\s*[-–]\s*(հունիս|սեպտեմբեր|նոյեմբեր)", text)
+    if ytd:
+        return {"period_type": "ytd", "period_start_month": 1, "period_end_month": MONTHS[ytd.group(1)]}
+    if "կիսամյակ" in text or "կիսմյակ" in text:
+        if "երկրորդ" in text:
+            return {"period_type": "half_year", "period_start_month": 7, "period_end_month": 12}
+        if "առաջին" in text or not require_ordinal:
+            return {"period_type": "half_year", "period_start_month": 1, "period_end_month": 6}
+        return None
+    if "եռամսյակ" in text:
+        quarter = next((number for word, number in QUARTERS.items() if word in text), None)
+        if quarter:
+            return {"period_type": "quarter", "period_start_month": 3 * quarter - 2, "period_end_month": 3 * quarter}
+        if require_ordinal:
+            return None
+    months = [MONTHS[match.group(0)] for match in re.finditer("|".join(MONTHS), text)]
+    if months:
+        return {"period_type": "month", "period_start_month": months[-1], "period_end_month": months[-1]}
+    return None
+
+
 def parse_period(title: str) -> dict:
     title = clean_text(title)
     match = re.search(r"(?<!\d)(20\d{2}|19\d{2})(?!\d)", title)
@@ -71,26 +99,7 @@ def parse_period(title: str) -> dict:
     }
     if year is None:
         return result
-    ytd = re.search(r"հունվար\s*[-–]\s*(հունիս|սեպտեմբեր|նոյեմբեր)", title)
-    if ytd:
-        result.update(period_type="ytd", period_start_month=1, period_end_month=MONTHS[ytd.group(1)])
-        return result
-    if "կիսամյակ" in title or "կիսմյակ" in title:
-        half = 2 if "երկրորդ" in title else 1
-        result.update(period_type="half_year", period_start_month=1 if half == 1 else 7, period_end_month=6 if half == 1 else 12)
-        return result
-    if "եռամսյակ" in title:
-        quarter = next((number for word, number in QUARTERS.items() if word in title), None)
-        if quarter:
-            result.update(period_type="quarter", period_start_month=3 * quarter - 2, period_end_month=3 * quarter)
-            return result
-    months = [(match.start(), MONTHS[match.group(0)]) for match in re.finditer("|".join(MONTHS), title)]
-    months = [month for _, month in months]
-    if months:
-        month = months[-1]
-        result.update(period_type="month", period_start_month=month, period_end_month=month)
-        return result
-    result.update(period_type="year", period_start_month=1, period_end_month=12)
+    result.update(period_words(title) or {"period_type": "year", "period_start_month": 1, "period_end_month": 12})
     return result
 
 

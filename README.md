@@ -6,13 +6,13 @@ A reproducible collector, OCR/table extraction pipeline and trilingual [DuckDB](
 
 The snapshot contains **467 PDF publications (2003–October 2026), 16,036 pages and 2.39 GB of original files**: 461 general market reports, four new-apartment studies and two individual-house studies. Monthly, quarterly, half-year, year-to-date and annual publications are included. The English/Russian catalogue endpoints have no translated report list; source PDFs are Armenian.
 
-The built database contains **1,293,520 numeric observations, 5,415,901 table cells and 3,977,558 positioned OCR words**. All **50,986 required Armenian strings** have English and Russian translations.
+The built database contains **1,290,494 numeric observations, 5,415,901 table cells and 3,977,558 positioned OCR words**. All **52,618 required Armenian strings** have English and Russian translations.
 
 ## Deliverables
 
 - `data/arm_property_reports.duckdb` — working trilingual database;
 - `data/raw/` — original HTML and all PDF files;
-- `data/catalog/` — source URLs, periods, original filenames, byte sizes and SHA-256 checksums;
+- `data/catalog/` — source URLs, periods, original filenames, byte sizes, SHA-256 checksums and curated source defects (`document_issues.csv`);
 - `data/extracted/` — cached, checksum-linked OCR output (generated locally and ignored by git);
 - `data/translations/` — persistent Armenian–English–Russian translation memory and manual overrides;
 - `data/parquet/` — every table/view as Parquet plus a verification manifest;
@@ -62,7 +62,7 @@ ORDER BY observation_year DESC, geography_en
 LIMIT 50;
 ```
 
-Every observation can be traced to its PDF, page, table and cell. `v_latest_document` and `v_market_observation_latest` remove repeated editions; `v_document` and `v_market_observation` retain all of them.
+Every observation can be traced to its PDF, page, table and cell. `v_latest_document` and `v_market_observation_latest` remove repeated editions and curated source defects; `v_document` and `v_market_observation` retain all of them.
 
 ## Jupyter notebooks
 
@@ -108,6 +108,7 @@ make lab LANG=en       # open JupyterLab; LANG=hy or LANG=ru is also supported
 - Titles, captions and meaningful labels are translated; full narrative and table context remain Armenian.
 - Geography/property/transaction/measure tags are conservative derived classifications, not official machine-readable codes. `other` and `unknown` indicate uncertainty.
 - A monthly report can contain previous-period columns and revisions. Use the `*_latest` views for the latest publication editions and inspect `classification_method` for inherited periods.
+- The source page serves the first-quarter 2026 PDF under the first-half 2026 title as well. That entry is recorded in `data/catalog/document_issues.csv` and left out of the `*_latest` views; its tables are first-quarter figures.
 
 ## Documentation
 

@@ -54,6 +54,25 @@ def load_dimensions(connection) -> dict[str, list[dict]]:
     return dimensions
 
 
+def load_document_issues(connection, document_ids: set[str]) -> int:
+    path = config.CATALOG_DIR / "document_issues.csv"
+    if not path.exists():
+        return 0
+    records = []
+    for record in read_csv(path):
+        unknown = {record["document_id"], record.get("related_document_id") or record["document_id"]} - document_ids
+        if unknown:
+            raise ValueError(f"{path.name} refers to unknown documents: {sorted(unknown)}")
+        records.append({
+            "document_id": record["document_id"],
+            "issue": record["issue"],
+            "related_document_id": record.get("related_document_id") or None,
+            "exclude_from_latest": boolean(record.get("exclude_from_latest")),
+            "note": record["note"],
+        })
+    return insert(connection, "meta_document_issue", records)
+
+
 def load_extraction(file_id: str) -> dict:
     path = config.EXTRACTED_DIR / f"{file_id}.json.gz"
     if not path.exists():
@@ -172,6 +191,7 @@ def build(strict_translations: bool = False) -> None:
                 record[f"title_{lang}"] = translated(translations, record["title_hy"], lang)
         insert(connection, "meta_document", documents)
         document_by_id = {record["document_id"]: record for record in documents}
+        load_document_issues(connection, set(document_by_id))
         dimensions = load_dimensions(connection)
         files = read_json(config.CATALOG_DIR / "files.json", [])
         files.sort(key=lambda record: (document_by_id[record["document_id"]]["reference_year"],

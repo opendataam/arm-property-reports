@@ -14,15 +14,15 @@ The charts use only observations with:
 
 AMD, thousand-AMD and USD series are excluded rather than implicitly converted or mixed. `unknown_per_sqm` means that the area basis is explicit but the currency is absent from the table context; values must not be relabelled as AMD.
 
-Rows containing `Գոտի` (valuation/price zones) are excluded. Yerevan district charts retain main `միջին` (average) rows or an exact district-name row. Marz and community charts require the final hierarchical row-label component to equal the corresponding geography. This prevents district zones, city rows and parent marzes from being averaged together.
+Rows containing `Գոտի`/`գոտի` in any case (valuation/price zones such as `(Գոտի 6)` or `7 գոտի`) are excluded; the database keeps these zone markers in `row_label_hy`. Yerevan district charts retain main `միջին` (average) rows or an exact district-name row. Marz and community charts require the final hierarchical row-label component to equal the corresponding geography. This prevents district zones, city rows and parent marzes from being averaged together.
 
 ## Current coverage
 
 | Comparison | Geographies | Aggregated monthly rows | Earliest selected observation | Latest observation |
 |---|---:|---:|---|---|
-| Marzes | 3 | 63 | January 2017 | February 2026 |
-| Yerevan districts | 12 | 950 | March 2017 | October 2026 |
-| Communities/cities | 45 | 3,933 | May 2006 | October 2026 |
+| Marzes | 3 | 73 | January 2017 | February 2026 |
+| Yerevan districts | 12 | 987 | March 2017 | October 2026 |
+| Communities/cities | 45 | 4,119 | May 2006 | October 2026 |
 
 All 12 districts and all 45 plotted communities have a latest observation in October 2026. Among marzes, Ararat and Armavir end in August 2024, while Vayots Dzor ends in February 2026. Only explicit main marz rows are shown; city values are not promoted to marz-level facts.
 

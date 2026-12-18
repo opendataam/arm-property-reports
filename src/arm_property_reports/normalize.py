@@ -3,11 +3,13 @@ import re
 from difflib import SequenceMatcher
 from functools import lru_cache
 
-from .catalog import MONTHS, parse_period
+from .catalog import MONTHS, parse_period, period_words
 from .utils import clean_text, stable_id
 
 ARMENIAN_RE = re.compile(r"[Ա-Ֆա-ֆև]")
 NUMBER_RE = re.compile(r"^[+-]?(?:\d+(?:[.,]\d+)?|[.,]\d+)(?:\s*%|(?:\s*անգամ))?$")
+# Tesseract often reads a trailing "%" as 76, 74, 96 or 94: "16.9%" becomes "16.976".
+PERCENT_SIGN_OCR_RE = re.compile(r"^([+-]?\d{1,3}[.,]\d)(?:76|74|96|94)$")
 
 
 def armenian_length(value: str) -> int:
@@ -28,6 +30,10 @@ def parse_number(value) -> float | None:
     if not match:
         return None
     sign, number, suffix = match.groups()
+    number = number.strip()
+    if re.search(r"\d\s+\d", number):
+        # Digits still separated after removing thousands-group spaces are several OCR fragments, not one number.
+        return None
     number = number.replace(" ", "")
     if not number or not re.search(r"\d", number):
         return None
@@ -36,15 +42,11 @@ def parse_number(value) -> float | None:
             number = number.replace(".", "").replace(",", ".")
         else:
             number = number.replace(",", "")
-    elif "," in number:
-        parts = number.split(",")
-        if len(parts) == 2 and (len(parts[1]) in (1, 2) or suffix == "%"):
-            number = ".".join(parts)
-        else:
-            number = "".join(parts)
-    elif "." in number:
-        parts = number.split(".")
-        if len(parts) == 2 and (len(parts[1]) in (1, 2) or suffix == "%"):
+    elif "," in number or "." in number:
+        separator = "," if "," in number else "."
+        parts = number.split(separator)
+        # A zero or empty integer part cannot be a thousands group, so 0.125 is a decimal fraction.
+        if len(parts) == 2 and (len(parts[1]) in (1, 2) or suffix == "%" or parts[0] in ("", "0")):
             number = ".".join(parts)
         else:
             number = "".join(parts)
@@ -75,7 +77,16 @@ def select_cell(native: str, ocr: str) -> dict:
     value = native_number if native_number is not None else ocr_number
     if is_year(native) and ocr_number is None and armenian_length(ocr) >= 2 and native in ocr:
         raw, value, source = ocr, None, "ocr"
-    if ocr_number is not None and (native_number is None or ("%" in ocr and "%" not in native)):
+    # An embedded word label such as "մակերես" or "Միջին" must not become a number misread by OCR.
+    native_label = (
+        native_number is None
+        and armenian_length(native) >= 2
+        and not re.search(r"\d", native)
+        and armenian_length(ocr) < armenian_length(native)
+    )
+    if native_label:
+        value = None
+    elif ocr_number is not None and (native_number is None or ("%" in ocr and "%" not in native)):
         raw, value, source = ocr, ocr_number, "ocr"
     if native_number is not None and "%" in native and "%" not in ocr:
         raw, value, source = native, native_number, "native"
@@ -223,6 +234,16 @@ def observation_period(column_label: str, document: dict) -> tuple[int, str, int
         if month:
             return year, "month", month, month, "source_context"
         return year, document["period_type"], document["period_start_month"], document["period_end_month"], "source_context+report_granularity"
+    words = period_words(column_label, require_ordinal=True) if parsed["reference_year"] is None else None
+    if words:
+        # The label names its own period but the year was lost in OCR or a merged header. A period ending
+        # after the report period (December in a January report, Q4 in a Q1 report) belongs to the previous year.
+        report_end_month = document["period_end_month"] or 12
+        year = document["reference_year"] - (1 if words["period_end_month"] > report_end_month else 0)
+        return (
+            year, words["period_type"], words["period_start_month"], words["period_end_month"],
+            "source_period+inferred_year",
+        )
     return (
         document["reference_year"], document["period_type"], document["period_start_month"], document["period_end_month"],
         "report_period+invalid_source_year" if parsed["reference_year"] is not None else "report_period",
@@ -235,6 +256,7 @@ GEOGRAPHY_OCR_ALIASES = {
     "շրազդան": "Հրազդան",
     "արառատ": "Արարատ",
     "երնան": "Երևան",
+    "երեան": "Երևան",
 }
 GEOGRAPHY_LEVEL_RANK = {
     "country": 0,
@@ -249,29 +271,56 @@ def geography_key(value: str) -> str:
     return re.sub(r"[\s\-–—]+", "", value.casefold().replace("եւ", "և"))
 
 
+# Trailing qualifiers that must survive canonicalization: price zones "(Գոտի 6)", district averages "միջին", footnotes.
+GEOGRAPHY_QUALIFIER_RE = re.compile(
+    r"^(?P<head>.*?[^\s(])(?P<tail>(?:\s*\([^()]*\)?|\s+միջին\)?|\s+\d+(?:\s*[Գգ]ոտի)?|\s+[Գգ]ոտի\s*\d*)+)$"
+)
+
+
+def split_geography_qualifier(label: str) -> tuple[str, str]:
+    match = GEOGRAPHY_QUALIFIER_RE.match(label)
+    return (match.group("head"), match.group("tail")) if match else (label, "")
+
+
+def is_month_like(key: str) -> bool:
+    """Month names, their inflections and OCR fragments (նոյեմբե, եմբեր) are never place names."""
+    return any(
+        key == month
+        or (len(key) >= 3 and key in month)
+        or (key.startswith(month) and len(key) - len(month) <= 3)
+        for month in MONTHS
+    )
+
+
 @lru_cache(maxsize=50000)
 def canonical_geography_component(label: str, names: tuple[str, ...]) -> str:
     if not label or len(label) > 60:
         return label
-    normalized = geography_key(label)
-    normalized = geography_key(GEOGRAPHY_OCR_ALIASES.get(normalized, label))
+    head, tail = split_geography_qualifier(label)
+    normalized = geography_key(head)
+    normalized = geography_key(GEOGRAPHY_OCR_ALIASES.get(normalized, head))
     exact = [name for name in names if geography_key(name) == normalized]
     if exact:
-        return exact[0]
-    best_name = label
+        return clean_text(exact[0] + tail)
+    if is_month_like(normalized) or "գոտի" in normalized:
+        # A zone marker left in the head means the qualifier could not be separated; never fuzzy-match it away.
+        return label
+    best_name = None
     best_ratio = 0.0
     substring_matches = []
     for name in names:
         candidate = geography_key(name)
         ratio = SequenceMatcher(None, normalized, candidate).ratio()
-        if len(normalized) >= 5 and normalized in candidate:
+        # A truncated name (Աշտարա, Տավու) must still cover most of the candidate.
+        if len(normalized) >= 5 and normalized in candidate and len(normalized) >= 0.75 * len(candidate):
             substring_matches.append((len(candidate), name))
         if ratio > best_ratio:
             best_name, best_ratio = name, ratio
     if substring_matches:
-        return min(substring_matches)[1]
-    threshold = 0.85 if len(normalized) <= 4 else 0.78
-    return best_name if best_ratio >= threshold else label
+        return clean_text(min(substring_matches)[1] + tail)
+    # Short fragments (կական → Կապան, աան → Ավան) are too ambiguous for a loose match.
+    threshold = 0.9 if len(normalized) <= 5 else 0.78
+    return clean_text(best_name + tail) if best_name and best_ratio >= threshold else label
 
 
 def canonical_geography_label(label: str, records: list[dict]) -> str:
@@ -288,7 +337,8 @@ def geography(row_label: str, context: str, document: dict, records: list[dict])
     parts = [clean_text(part) for part in row_label.split(" | ") if clean_text(part)]
     city_context = "քաղաք" in context.casefold()
     for index in range(len(parts) - 1, -1, -1):
-        normalized = geography_key(parts[index])
+        # Match the place name without trailing zones, averages or footnote numbers ("Եղեգնաձոր 7").
+        normalized = geography_key(split_geography_qualifier(parts[index])[0])
         matches = [record for record in records if geography_key(record["name_hy"]) == normalized]
         if matches:
             prefer_specific = city_context or index > 0
@@ -464,6 +514,14 @@ def measure_and_unit(raw: str, context: str, column_label: str) -> tuple[str, st
     return measure, unit
 
 
+def repair_percent_sign(raw: str, measure: str) -> float | None:
+    """Recover 16.9 from "16.976" when a percentage column's "%" was read by OCR as two digits."""
+    if measure not in ("change_pct", "share_pct"):
+        return None
+    match = PERCENT_SIGN_OCR_RE.fullmatch(clean_text(raw))
+    return parse_number(match.group(1)) if match else None
+
+
 def add_semantic_context(table: dict, page_lines: list[dict]) -> None:
     top = table["bbox"][1]
     candidates = [
@@ -591,6 +649,13 @@ def normalize_table(table: dict, document: dict, dimensions: dict[str, list[dict
             geography_context = clean_text(f"{title} | {table.get('context_hy') or ''}")
             year, period_type, start_month, end_month, period_method = observation_period(column_label, document)
             measure, unit = measure_and_unit(raw, context, column_label)
+            repair = ""
+            repaired = repair_percent_sign(raw, measure)
+            if repaired is not None:
+                value = repaired
+                # Keep source_cell consistent with the fact; raw/native/OCR text and their parsed values stay as read.
+                cells[original_row * column_count + original_column]["value_number"] = value
+                repair = "+percent_sign_ocr_repair"
             observations.append({
                 "observation_id": stable_id("obs", table["table_id"], original_row + 1, original_column + 1),
                 "table_id": table["table_id"],
@@ -612,7 +677,7 @@ def normalize_table(table: dict, document: dict, dimensions: dict[str, list[dict
                 "unit_code": unit,
                 "value": value,
                 "classification_method": period_method + "+curated_regex"
-                + ("+continuation_context" if table.get("continuation_from_table_id") else ""),
+                + ("+continuation_context" if table.get("continuation_from_table_id") else "") + repair,
                 "ocr_confidence": table["confidence"][original_row][original_column],
             })
     return cells, observations

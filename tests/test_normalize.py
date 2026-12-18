@@ -5,18 +5,90 @@ from arm_property_reports.normalize import (
     canonical_geography_label,
     geography,
     inherit_table_context,
+    normalize_table,
     observation_period,
     parse_number,
+    repair_percent_sign,
     select_cell,
     supplement_table_ocr,
 )
+
+GEOGRAPHY = [
+    {"geography_code": "armenia", "name_hy": "Հայաստան", "level": "country"},
+    {"geography_code": "yerevan", "name_hy": "Երևան", "level": "city_marz"},
+    {"geography_code": "malatia_sebastia", "name_hy": "Մալաթիա-Սեբաստիա", "level": "yerevan_district"},
+    {"geography_code": "kanaker_zeitun", "name_hy": "Քանաքեռ-Զեյթուն", "level": "yerevan_district"},
+    {"geography_code": "masis", "name_hy": "Մասիս", "level": "community"},
+    {"geography_code": "noyemberyan", "name_hy": "Նոյեմբերյան", "level": "community"},
+    {"geography_code": "kapan", "name_hy": "Կապան", "level": "community"},
+    {"geography_code": "ashtarak", "name_hy": "Աշտարակ", "level": "community"},
+]
+
+
+def report(year=2023, period_type="quarter", start=1, end=3):
+    return {"reference_year": year, "period_type": period_type, "period_start_month": start, "period_end_month": end}
 
 
 class NormalizeTests(unittest.TestCase):
     def test_parse_number_preserves_decimal_and_grouping(self):
         self.assertEqual(parse_number("1 234,50"), 1234.5)
+        self.assertEqual(parse_number("1 234 567"), 1234567)
         self.assertEqual(parse_number("18,5%"), 18.5)
         self.assertEqual(parse_number("125-"), -125)
+        self.assertEqual(parse_number("1.250"), 1250)
+
+    def test_parse_number_reads_zero_integer_part_as_fraction(self):
+        self.assertEqual(parse_number("0.125"), 0.125)
+        self.assertEqual(parse_number("0,002"), 0.002)
+        self.assertEqual(parse_number("-0.476"), -0.476)
+        self.assertEqual(parse_number(",5"), 0.5)
+
+    def test_parse_number_rejects_separate_ocr_fragments(self):
+        self.assertIsNone(parse_number("5 5"))
+        self.assertIsNone(parse_number("2 2 5"))
+        self.assertIsNone(parse_number("9 0.0%"))
+        self.assertIsNone(parse_number("0. 0 0"))
+
+    def test_ocr_number_does_not_replace_embedded_word_label(self):
+        for native, ocr in (("մակերես", "5"), ("Միջին", "2 5"), ("հա", "8"), ("(հ) մակերես", "3")):
+            result = select_cell(native, ocr)
+            self.assertEqual(result["raw_text"], native)
+            self.assertIsNone(result["value_number"])
+
+    def test_ocr_number_with_the_same_words_still_wins(self):
+        result = select_cell("ան գամ", "3.9 անգամ")
+        self.assertEqual(result["value_number"], 3.9)
+        self.assertEqual(result["raw_text"], "3.9 անգամ")
+
+    def test_percent_sign_read_as_digits_is_repaired_only_for_percentages(self):
+        self.assertEqual(repair_percent_sign("16.976", "change_pct"), 16.9)
+        self.assertEqual(repair_percent_sign("-4.174", "change_pct"), -4.1)
+        self.assertEqual(repair_percent_sign("0.876", "share_pct"), 0.8)
+        self.assertIsNone(repair_percent_sign("16.976", "transaction_count"))
+        self.assertIsNone(repair_percent_sign("16.9", "change_pct"))
+
+    def test_normalize_table_keeps_cell_and_repaired_fact_consistent(self):
+        table = {
+            "table_id": "table",
+            "row_count": 2,
+            "column_count": 2,
+            "native": [["", ""], ["", ""]],
+            "ocr": [["Մարզ", "փոփոխություն"], ["Երևան", "16.976"]],
+            "confidence": [[90, 90], [90, 90]],
+            "bboxes": [[[0, 0, 50, 10], [50, 0, 100, 10]], [[0, 10, 50, 20], [50, 10, 100, 20]]],
+            "title_hy": None,
+            "context_hy": "",
+        }
+        document = {**report(), "document_id": "document", "title_hy": "շուկա", "report_family": "market"}
+        cells, observations = normalize_table(table, document, {"geography": GEOGRAPHY})
+        self.assertEqual(len(observations), 1)
+        observation = observations[0]
+        cell = next(cell for cell in cells if (cell["row_num"], cell["col_num"]) == (2, 2))
+        self.assertEqual(observation["measure_code"], "change_pct")
+        self.assertEqual(observation["value"], 16.9)
+        self.assertEqual(cell["value_number"], 16.9)
+        self.assertEqual(cell["ocr_value_number"], 16976)
+        self.assertTrue(observation["classification_method"].endswith("+percent_sign_ocr_repair"))
 
     def test_numeric_conflict_preserves_both_layers(self):
         result = select_cell("12,5", "12,6")
@@ -50,6 +122,51 @@ class NormalizeTests(unittest.TestCase):
         }
         result = observation_period("2099", document)
         self.assertEqual(result[:5], (2024, "month", 6, 6, "report_period+invalid_source_year"))
+
+    def test_observation_period_keeps_label_period_without_year(self):
+        method = "source_period+inferred_year"
+        self.assertEqual(
+            observation_period("թվականի | չորրորդ | եռամսյակ", report(2023, "quarter", 1, 3)),
+            (2022, "quarter", 10, 12, method),
+        )
+        self.assertEqual(
+            observation_period("թվականի | առաջին | եռամսյակ", report(2024, "quarter", 4, 6)),
+            (2024, "quarter", 1, 3, method),
+        )
+        self.assertEqual(observation_period("թվականի փետրվար", report(2024, "month", 3, 3)), (2024, "month", 2, 2, method))
+        self.assertEqual(observation_period("թվականի դեկտեմբեր", report(2024, "month", 1, 1)), (2023, "month", 12, 12, method))
+        self.assertEqual(
+            observation_period("երկրորդ | կիսամյակ", report(2020, "half_year", 1, 6)),
+            (2019, "half_year", 7, 12, method),
+        )
+
+    def test_observation_period_without_period_words_uses_report_period(self):
+        self.assertEqual(observation_period("Քանակ", report(2024, "month", 3, 3)), (2024, "month", 3, 3, "report_period"))
+        self.assertEqual(observation_period("կիսամյակ", report(2024, "quarter", 4, 6)), (2024, "quarter", 4, 6, "report_period"))
+
+    def test_geography_canonicalization_keeps_zone_and_average_qualifiers(self):
+        self.assertEqual(canonical_geography_label("Մալաթիա-Սեբաստիա (Գոտի 6)", GEOGRAPHY), "Մալաթիա-Սեբաստիա (Գոտի 6)")
+        self.assertEqual(canonical_geography_label("Քանաքեռ-Ջեյթուն (Գոտի 6)", GEOGRAPHY), "Քանաքեռ-Զեյթուն (Գոտի 6)")
+        self.assertEqual(canonical_geography_label("Քանաքեռ-Զեյթուն 7 գոտի", GEOGRAPHY), "Քանաքեռ-Զեյթուն 7 գոտի")
+        self.assertEqual(canonical_geography_label("Քանաքեռ-Ջեյթուն միջին", GEOGRAPHY), "Քանաքեռ-Զեյթուն միջին")
+        self.assertEqual(canonical_geography_label("Երնան", GEOGRAPHY), "Երևան")
+        self.assertEqual(canonical_geography_label("Աշտարա", GEOGRAPHY), "Աշտարակ")
+        self.assertEqual(canonical_geography_label("Մալաթիա-Սեբաստիա (Գոտի) )", GEOGRAPHY), "Մալաթիա-Սեբաստիա (Գոտի) )")
+        zone = canonical_geography_label("Մալաթիա-Սեբաստիա (Գոտի 6)", GEOGRAPHY)
+        self.assertEqual(geography(zone, "", {"report_family": "market"}, GEOGRAPHY), "malatia_sebastia")
+
+    def test_footnote_number_does_not_hide_specific_community(self):
+        records = [
+            {"geography_code": "vayots_dzor", "name_hy": "Վայոց ձոր", "level": "marz"},
+            {"geography_code": "yeghegnadzor", "name_hy": "Եղեգնաձոր", "level": "community"},
+        ]
+        label = canonical_geography_label("Վայոց ձոր | Եղեգնաձոր 7", records)
+        self.assertEqual(label, "Վայոց ձոր | Եղեգնաձոր 7")
+        self.assertEqual(geography(label, "", {"report_family": "market"}, records), "yeghegnadzor")
+
+    def test_geography_canonicalization_leaves_months_and_fragments(self):
+        for label in ("մայիս", "նոյեմբեր", "նոյեմբե", "եմբեր", "բեր", "կական", "Ընդամենը"):
+            self.assertEqual(canonical_geography_label(label, GEOGRAPHY), label)
 
     def test_city_wins_over_parent_marz(self):
         records = [

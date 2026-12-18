@@ -36,6 +36,15 @@ CREATE TABLE meta_document (
 COMMENT ON TABLE meta_document IS 'One catalogue entry per published report. period_type is month, quarter, half_year, ytd or year.';
 COMMENT ON COLUMN meta_document.source_sequence IS 'Original top-to-bottom order on the source page; not a chronological rank.';
 
+CREATE TABLE meta_document_issue (
+    document_id VARCHAR PRIMARY KEY,
+    issue VARCHAR NOT NULL,
+    related_document_id VARCHAR,
+    exclude_from_latest BOOLEAN NOT NULL,
+    note VARCHAR NOT NULL
+);
+COMMENT ON TABLE meta_document_issue IS 'Curated source defects from data/catalog/document_issues.csv, such as one PDF published under two report titles. Flagged documents stay in every table and in v_document/v_market_observation; exclude_from_latest removes them from the *_latest views.';
+
 CREATE TABLE meta_file (
     file_id VARCHAR PRIMARY KEY,
     document_id VARCHAR NOT NULL,
@@ -221,8 +230,8 @@ CREATE TABLE market_observation (
     UNIQUE (table_id, row_num, col_num)
 );
 COMMENT ON TABLE market_observation IS 'Long-format numeric table facts with row/column context and conservative semantic tags. Chart numbers remain in raw_word.';
-COMMENT ON COLUMN market_observation.observation_year IS 'Year explicitly present in the column context; otherwise inherited from the report and marked by classification_method.';
-COMMENT ON COLUMN market_observation.classification_method IS 'source_context for explicit period labels; report_period for inherited periods; tags use curated_regex.';
+COMMENT ON COLUMN market_observation.observation_year IS 'Year explicitly present in the column context; otherwise derived from the report year and marked by classification_method.';
+COMMENT ON COLUMN market_observation.classification_method IS 'source_context for explicit period labels; source_period+inferred_year when the label names a month, quarter or half-year without a year (a period after the report period is assigned to the previous year); report_period for inherited periods; tags use curated_regex; percent_sign_ocr_repair when a percentage read as 16.976 was restored to 16.9.';
 
 CREATE TABLE qc_summary (
     check_name VARCHAR PRIMARY KEY,

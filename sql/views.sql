@@ -1,8 +1,10 @@
 CREATE OR REPLACE VIEW v_document AS
 SELECT d.*, f.url AS file_url, f.original_filename, f.size_bytes, f.sha256,
-       f.page_count, f.table_count, f.observation_count, f.extraction_status
+       f.page_count, f.table_count, f.observation_count, f.extraction_status,
+       i.issue AS source_issue, i.note AS source_issue_note
 FROM meta_document d
-JOIN meta_file f USING (document_id);
+JOIN meta_file f USING (document_id)
+LEFT JOIN meta_document_issue i USING (document_id);
 
 CREATE OR REPLACE VIEW v_latest_document AS
 SELECT * EXCLUDE (edition_rank)
@@ -17,7 +19,8 @@ FROM (
            ) AS edition_rank
     FROM meta_document d
     JOIN meta_file f USING (document_id)
-    WHERE d.is_current
+    LEFT JOIN meta_document_issue i USING (document_id)
+    WHERE d.is_current AND NOT coalesce(i.exclude_from_latest, FALSE)
 ) AS editions
 WHERE edition_rank = 1;
 

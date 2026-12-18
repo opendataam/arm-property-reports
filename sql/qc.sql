@@ -133,3 +133,41 @@ WHERE assigned.level IN ('marz', 'city_marz')
         AND specific.name_hy <> assigned.name_hy
         AND strpos(o.row_label_hy, specific.name_hy) > 0
   );
+
+INSERT INTO qc_summary
+WITH groups AS (
+    SELECT f.sha256, count(*) AS documents,
+           count(*) FILTER (WHERE i.exclude_from_latest) AS excluded
+    FROM meta_file f
+    LEFT JOIN meta_document_issue i USING (document_id)
+    GROUP BY f.sha256
+    HAVING count(*) > 1
+)
+SELECT 'duplicate_source_files',
+       CASE WHEN count(*) FILTER (WHERE excluded < documents - 1) > 0 THEN 'ERROR'
+            WHEN count(*) > 0 THEN 'WARN' ELSE 'PASS' END,
+       count(*)::VARCHAR || ' groups of documents sharing one PDF, '
+           || coalesce(sum(excluded), 0)::VARCHAR || ' curated duplicates excluded from the latest views, '
+           || count(*) FILTER (WHERE excluded < documents - 1)::VARCHAR
+           || ' unresolved (record them in data/catalog/document_issues.csv)'
+FROM groups;
+
+INSERT INTO qc_summary
+SELECT 'implausible_values',
+       CASE WHEN count(*) = 0 THEN 'PASS' ELSE 'WARN' END,
+       count(*)::VARCHAR || ' observations outside plausible ranges: '
+           || count(*) FILTER (WHERE measure_code = 'change_pct')::VARCHAR || ' change_pct above 1000% in absolute value, '
+           || count(*) FILTER (WHERE measure_code = 'share_pct')::VARCHAR || ' share_pct outside 0-100%, '
+           || count(*) FILTER (WHERE value < 0 AND measure_code NOT IN ('change_pct', 'share_pct'))::VARCHAR
+           || ' negative counts, areas, values or prices, '
+           || count(*) FILTER (WHERE value >= 0 AND measure_code LIKE '%price_sqm')::VARCHAR
+           || ' prices per m2 above 10M AMD, 10,000 thousand AMD or 25,000 USD'
+FROM market_observation
+WHERE (measure_code = 'change_pct' AND abs(value) > 1000)
+   OR (measure_code = 'share_pct' AND (value < 0 OR value > 100.5))
+   OR (measure_code IN ('transaction_count', 'area_sqm', 'total_value', 'average_price',
+                        'average_price_sqm', 'price_sqm', 'min_price_sqm', 'max_price_sqm') AND value < 0)
+   OR (measure_code LIKE '%price_sqm' AND (
+          (unit_code = 'amd_per_sqm' AND value > 10000000)
+       OR (unit_code = 'thousand_amd_per_sqm' AND value > 10000)
+       OR (unit_code = 'usd_per_sqm' AND value > 25000)));

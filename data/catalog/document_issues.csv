@@ -1,0 +1,2 @@
+document_id,issue,related_document_id,exclude_from_latest,note
+fc055543-3549-4f06-b5b8-94610592053f,duplicate_source_file,41d8fc7d-c43d-4522-97bb-50acad3e068f,true,"The source page links the first-quarter 2026 PDF (1-i2026.pdf; cover: 2026 ԹՎԱԿԱՆԻ ԱՌԱՋԻՆ ԵՌԱՄՍՅԱԿ) under the first-half 2026 title; both files have the same SHA-256, so its tables are first-quarter figures."

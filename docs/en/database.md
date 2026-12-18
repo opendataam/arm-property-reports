@@ -8,6 +8,7 @@ The working database is `data/arm_property_reports.duckdb`. Open it read-only wi
 |---|---|
 | `meta_page` | A language version of the source catalogue page, including unavailable translations. |
 | `meta_document` | A catalogue publication with its Armenian title, translated titles and reporting period. |
+| `meta_document_issue` | A curated source defect of a publication, such as one PDF published under two report titles; recorded in `data/catalog/document_issues.csv`. |
 | `meta_file` | The PDF behind a publication: URL, original filename, bytes, SHA-256, ETag, extraction counts/errors and OCR tool/model provenance. |
 | `raw_page` | A PDF page, including the original embedded text. |
 | `raw_text_line` | A visible OCR line with a bounding box and confidence. |
@@ -23,8 +24,8 @@ The working database is `data/arm_property_reports.duckdb`. Open it read-only wi
 
 ## Analytical views
 
-- `v_document` joins publication and file metadata.
-- `v_latest_document` keeps one latest edition per year, period and report family. Repeated publications remain available in `meta_document`.
+- `v_document` joins publication and file metadata, including any curated `source_issue`.
+- `v_latest_document` keeps one latest edition per year, period and report family and leaves out documents whose curated issue sets `exclude_from_latest`. Repeated and flagged publications remain available in `meta_document`.
 - `v_source_cell` exposes cell provenance and any available translation.
 - `v_market_observation` joins facts to translated labels and codebooks, source URL, page and checksum.
 - `v_market_observation_latest` restricts facts to `v_latest_document`.
@@ -33,7 +34,7 @@ Use the `*_hy`, `*_en` and `*_ru` fields for multilingual output. A NULL transla
 
 ## Periods
 
-Report fields (`report_year`, `report_period_type`, `report_start_month`, `report_end_month`) describe the publication. Observation fields describe the period inferred from the column header. If no explicit period is present, the report period is inherited and `classification_method` contains `report_period`.
+Report fields (`report_year`, `report_period_type`, `report_start_month`, `report_end_month`) describe the publication. Observation fields describe the period inferred from the column header. If the header names a month, quarter or half-year but its year was lost (OCR or a merged header), that period is kept and the year is derived from the report: a period ending after the report period, such as December in a January report or the fourth quarter in a first-quarter report, belongs to the previous year, and `classification_method` contains `source_period+inferred_year`. If no explicit period is present, the report period is inherited and `classification_method` contains `report_period`.
 
 Percentage-change cells describe the current report period. A comparison base is not guessed: headers often place year and month in merged cells, and the two change columns can refer to different bases. Consult the source page before interpreting a particular comparison. OCR years outside 2002 through the report year are not trusted: the report period is inherited and `classification_method` contains `invalid_source_year`.
 
@@ -43,7 +44,9 @@ Period types are `month`, `quarter`, `half_year`, `ytd` (January through the sta
 
 `value` is stored exactly as published, without scaling. For example, `thousand_amd` is not multiplied by 1,000. Percent values use percentage points (`18.5` means 18.5%, not 0.185). `unknown` and `other` deliberately mark uncertain units and measures. `unknown_per_sqm` means that the area basis is explicit but the currency is absent from the table context.
 
-Geography, property, transaction and measure tags are produced by documented curated rules, not by an official machine-readable classification from the Committee. Hierarchical labels such as `marz | city` are evaluated from right to left, so a specific community or Yerevan district takes precedence over its parent marz. Duplicate city/marz names are disambiguated by city context, and ambiguous multi-geography context is not used as a fallback. Curated OCR aliases and conservative similarity matching canonicalize labels against `dim_geography`, which currently contains 72 records, including 48 communities/cities. The untouched text remains in `source_cell`.
+Cell text is parsed conservatively. A zero integer part is always a decimal fraction (`0.125` is 0.125, not 125). Digits that remain separated by spaces after thousands-group spaces are removed (`5 5`, `9 0.0%`) are several OCR fragments and are not parsed as one number. An embedded word label such as `մակերես` or `Միջին` is never replaced by a number misread by OCR. In percentage columns, a trailing `%` read by OCR as `76`, `74`, `96` or `94` (`16.976`) is restored to `16.9`; the cell keeps its original text and OCR value, and `classification_method` contains `percent_sign_ocr_repair`. `qc_summary.implausible_values` counts the remaining out-of-range values for review.
+
+Geography, property, transaction and measure tags are produced by documented curated rules, not by an official machine-readable classification from the Committee. Hierarchical labels such as `marz | city` are evaluated from right to left, so a specific community or Yerevan district takes precedence over its parent marz. Duplicate city/marz names are disambiguated by city context, and ambiguous multi-geography context is not used as a fallback. Curated OCR aliases and conservative similarity matching canonicalize labels against `dim_geography`, which currently contains 72 records, including 48 communities/cities. Canonicalization keeps trailing qualifiers such as price zones `(Գոտի 6)`, `7 գոտի` and the district average `միջին`, and never matches month names or their OCR fragments to places. The untouched text remains in `source_cell`.
 
 Not every number is an analytical observation: four-digit years and serial-number columns are excluded. All other numeric cells remain available in `source_cell`, including values that lack enough context for `market_observation`.
 

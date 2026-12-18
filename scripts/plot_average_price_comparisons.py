@@ -61,7 +61,7 @@ def label_key(value: str) -> str:
 
 def select_main_rows(level: str, frame: pd.DataFrame) -> pd.DataFrame:
     frame = frame.loc[
-        frame["row_label_hy"].notna() & ~frame["row_label_hy"].str.contains("Գոտի", na=False)
+        frame["row_label_hy"].notna() & ~frame["row_label_hy"].str.contains("գոտի", case=False, na=False)
     ].copy()
     if frame.empty:
         return frame

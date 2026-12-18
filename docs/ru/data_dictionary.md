@@ -82,7 +82,7 @@ Long-format numeric table facts with row/column context and conservative semanti
 | `row_num` | `INTEGER` |  |
 | `col_num` | `INTEGER` |  |
 | `document_id` | `VARCHAR` |  |
-| `observation_year` | `INTEGER` | Year explicitly present in the column context; otherwise inherited from the report and marked by classification_method. |
+| `observation_year` | `INTEGER` | Year explicitly present in the column context; otherwise derived from the report year and marked by classification_method. |
 | `observation_period_type` | `VARCHAR` |  |
 | `observation_start_month` | `INTEGER` |  |
 | `observation_end_month` | `INTEGER` |  |
@@ -96,7 +96,7 @@ Long-format numeric table facts with row/column context and conservative semanti
 | `measure_code` | `VARCHAR` |  |
 | `unit_code` | `VARCHAR` |  |
 | `value` | `DOUBLE` |  |
-| `classification_method` | `VARCHAR` | source_context for explicit period labels; report_period for inherited periods; tags use curated_regex. |
+| `classification_method` | `VARCHAR` | source_context for explicit period labels; source_period+inferred_year when the label names a month, quarter or half-year without a year (a period after the report period is assigned to the previous year); report_period for inherited periods; tags use curated_regex; percent_sign_ocr_repair when a percentage read as 16.976 was restored to 16.9. |
 | `ocr_confidence` | `DOUBLE` |  |
 
 ## `meta_document`
@@ -121,6 +121,20 @@ One catalogue entry per published report. period_type is month, quarter, half_ye
 | `source_page_url` | `VARCHAR` |  |
 | `first_catalogued_at` | `TIMESTAMP WITH TIME ZONE` |  |
 | `last_catalogued_at` | `TIMESTAMP WITH TIME ZONE` |  |
+
+## `meta_document_issue`
+
+`table`
+
+Curated source defects from data/catalog/document_issues.csv, such as one PDF published under two report titles. Flagged documents stay in every table and in v_document/v_market_observation; exclude_from_latest removes them from the *_latest views.
+
+| Колонка | Тип | Описание |
+|---|---|---|
+| `document_id` | `VARCHAR` |  |
+| `issue` | `VARCHAR` |  |
+| `related_document_id` | `VARCHAR` |  |
+| `exclude_from_latest` | `BOOLEAN` |  |
+| `note` | `VARCHAR` |  |
 
 ## `meta_file`
 
@@ -335,6 +349,8 @@ Persistent translation memory for report titles, table captions and meaningful t
 | `table_count` | `INTEGER` |  |
 | `observation_count` | `INTEGER` |  |
 | `extraction_status` | `VARCHAR` |  |
+| `source_issue` | `VARCHAR` |  |
+| `source_issue_note` | `VARCHAR` |  |
 
 ## `v_latest_document`
 

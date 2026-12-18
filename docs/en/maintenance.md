@@ -46,6 +46,10 @@ An override takes precedence over machine translation without being copied into 
 
 For translation-only updates after an initial build, `arm_property_reports.build.finalize_translations()` copies the working database, refreshes translations and document titles, recalculates the complete QC suite with strict translation coverage, and atomically replaces the working file only when no ERROR remains. A normal `make build-final` still performs a complete normalization rebuild.
 
+## Source defects
+
+The build compares PDF checksums across catalogue entries. If several documents share one PDF, `duplicate_source_files` is an ERROR until the defect is recorded in `data/catalog/document_issues.csv` (`document_id,issue,related_document_id,exclude_from_latest,note`). A recorded document keeps all its tables and observations and appears with `source_issue` in `v_document`; with `exclude_from_latest = true` it is left out of `v_latest_document` and `v_market_observation_latest`, and the check reports WARN. The file currently records the first-half 2026 entry, whose link serves the first-quarter 2026 PDF. Re-check it after `make catalog` and remove the row once the source page is corrected.
+
 ## Quality and releases
 
 `make qc` prints `qc_summary` and exits unsuccessfully on an ERROR. WARN rows describe retained source/extraction limitations, especially OCR confidence and numeric-layer conflicts. Inspect the source PDF before correcting a conflict.
