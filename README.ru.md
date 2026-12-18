@@ -19,6 +19,17 @@
 - `data/arm_property_reports.duckdb.zst` — сжатый снимок DuckDB с контрольной суммой;
 - `docs/en/`, `docs/hy/`, `docs/ru/` — документация, инвентаризация, словари и выполненные тетрадки.
 
+## Скачать данные
+
+Крупные файлы данных не хранятся в Git. Каждый [релиз на GitHub](https://github.com/opendataam/arm-property-reports/releases) содержит сжатую базу DuckDB, экспорт в Parquet, все исходные HTML/PDF (разбиты на части меньше лимита GitHub в 2 ГиБ), офлайн-кэш для пересборки с результатами OCR, моделями, переводами, каталогом и справочниками, а также `SHA256SUMS.txt`:
+
+```bash
+gh release download --repo opendataam/arm-property-reports --dir release
+cd release && sha256sum -c SHA256SUMS.txt
+```
+
+В описании релиза показано, как распаковать каждый архив в `data/`. Затем `make decompress` восстанавливает рабочую базу из `data/arm_property_reports.duckdb.zst`.
+
 ## Сборка
 
 Требуются Python 3.11+, Tesseract, `make` и `zstd`. На macOS: `brew install tesseract zstd`. `make install` использует `uv sync --frozen` при наличии `uv`, иначе — зафиксированный `requirements.lock`. После намеренного изменения зависимостей обновите оба lock-файла командой `make lock`.

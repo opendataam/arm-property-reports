@@ -21,3 +21,9 @@ data/export/
 data/extracted/
 data/inspection/
 data/notebook-preview/
+
+# Distributed as GitHub release assets, not stored in Git
+data/raw/
+data/parquet/
+data/tessdata/
+data/*.duckdb.zst

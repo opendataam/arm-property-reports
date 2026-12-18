@@ -19,6 +19,17 @@ The built database contains **1,291,496 numeric observations, 5,415,901 table ce
 - `data/arm_property_reports.duckdb.zst` — compressed, checksummed DuckDB snapshot;
 - `docs/en/`, `docs/hy/`, `docs/ru/` — documentation, inventories, data dictionaries and executed notebooks.
 
+## Download the data
+
+Large data files are not stored in Git. Each [GitHub release](https://github.com/opendataam/arm-property-reports/releases) contains the compressed DuckDB database, the Parquet export, all original HTML/PDF sources (split into parts below GitHub's 2 GiB asset limit), the offline rebuild cache with OCR output, models, translations, catalogue and dimensions, and `SHA256SUMS.txt`:
+
+```bash
+gh release download --repo opendataam/arm-property-reports --dir release
+cd release && sha256sum -c SHA256SUMS.txt
+```
+
+The release notes show how to restore each archive into `data/`. `make decompress` then restores the working database from `data/arm_property_reports.duckdb.zst`.
+
 ## Build
 
 Python 3.11+, Tesseract, `make` and `zstd` are required. On macOS, install system tools with `brew install tesseract zstd`. `make install` uses `uv sync --frozen` when `uv` is available and the pinned `requirements.lock` otherwise. After intentional dependency changes, regenerate both lock files with `make lock`.

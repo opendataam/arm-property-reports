@@ -1,6 +1,6 @@
 [project]
 name = "arm-property-reports"
-version = "0.1.0"
+version = "0.2.0"
 description = "Collector and trilingual DuckDB database of Armenian real-estate market analysis reports"
 readme = "README.md"
 requires-python = ">=3.11"
