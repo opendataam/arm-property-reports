@@ -120,6 +120,7 @@ make lab LANG=en       # open JupyterLab; LANG=hy or LANG=ru is also supported
 - Geography/property/transaction/measure tags are conservative derived classifications, not official machine-readable codes. `other` and `unknown` indicate uncertainty.
 - A monthly report can contain previous-period columns and revisions. Use the `*_latest` views for the latest publication editions and inspect `classification_method` for inherited periods.
 - The source page serves the first-quarter 2026 PDF under the first-half 2026 title as well. That entry is recorded in `data/catalog/document_issues.csv` and left out of the `*_latest` views; its tables are first-quarter figures.
+- The mapping of `geography_code` to Yerevan districts, towns and enlarged communities, with codes shared by the other Open Data Armenia repositories, is kept in [arm-territories](https://github.com/opendataam/arm-territories) (`data/links/arm-property-reports.csv`). Dastakert, Agarak and Shamlugh occur in the price tables but are not yet in `data/dimensions/geography.csv`.
 
 ## Documentation
 
